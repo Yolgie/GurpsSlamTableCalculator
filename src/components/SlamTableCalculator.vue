@@ -8,8 +8,8 @@
           class="numberInput"
           type="number"
           step="1"
-          min="1"
-          max="999"
+          :min="MIN_HP"
+          :max="MAX_HP"
           @change="calculate"
         >
       </label>
@@ -51,6 +51,8 @@ import DamageLimit from '@/types/DamageLimit'
 import Dice from '@/types/Dice'
 import Range from '@/types/Range'
 
+const MIN_HP = 1
+const MAX_HP = 999
 const UNTIL_SPEED = 35
 const INITIAL_DAMAGE_LIMITS: Array<DamageLimit> = [ // see B371
   {dice: new Dice(1, -3), limit: 25},
@@ -59,13 +61,13 @@ const INITIAL_DAMAGE_LIMITS: Array<DamageLimit> = [ // see B371
   {dice: new Dice(1), limit: 150}
 ]
 
-const hp = ref(10)
+const hp = ref<number | string>(10)
 const slamTable = ref<Array<SlamTableEntry>>([])
 
-function getDamageLimitsUntilSpeed(speed: number): Array<DamageLimit> {
+function getDamageLimitsUntilSpeed(hitPoints: number, speed: number): Array<DamageLimit> {
   const damageLimits = [...INITIAL_DAMAGE_LIMITS]
 
-  while (damageLimits[damageLimits.length - 1].limit <= hp.value * speed) {
+  while (damageLimits[damageLimits.length - 1].limit <= hitPoints * speed) {
     const lastDamageLimit = damageLimits[damageLimits.length - 1]
     // see B371
     const nextDice = new Dice(lastDamageLimit.dice.count + 1)
@@ -76,17 +78,19 @@ function getDamageLimitsUntilSpeed(speed: number): Array<DamageLimit> {
 }
 
 function calculate(): void {
-  if (hp.value < 1) {
-    hp.value = 1
-  }
+  const enteredHp = Number(hp.value)
+  const hitPoints = Number.isFinite(enteredHp)
+    ? Math.min(MAX_HP, Math.max(MIN_HP, Math.round(enteredHp)))
+    : MIN_HP
+  hp.value = hitPoints
 
   const table: Array<SlamTableEntry> = []
   let currentSpeed = 1
 
-  for (const damageLimit of getDamageLimitsUntilSpeed(UNTIL_SPEED)) {
+  for (const damageLimit of getDamageLimitsUntilSpeed(hitPoints, UNTIL_SPEED)) {
     const currentRange = new Range()
 
-    while (hp.value * currentSpeed < damageLimit.limit) {
+    while (hitPoints * currentSpeed < damageLimit.limit) {
       currentRange.expandTo(currentSpeed)
       currentSpeed++
     }

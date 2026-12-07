@@ -4,6 +4,7 @@ dist
 docs
 coverage
 test-results.xml
+test-results/
 
 # local env files
 .env.local

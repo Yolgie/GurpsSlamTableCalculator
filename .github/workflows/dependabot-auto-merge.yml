@@ -1,0 +1,105 @@
+name: Dependabot auto-merge
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  merge-dependabot-patch:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/npm_and_yarn/') &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: dependabot-merge-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      # This job uses GitHub API data and never checks out or runs PR code.
+      - name: Verify Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
+
+      - name: Merge after verifying the PR, branch rules and CI
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          steps.metadata.outputs.directory == '/' &&
+          steps.metadata.outputs.dependency-type == 'indirect' &&
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+          steps.metadata.outputs.maintainer-changes == 'false' &&
+          steps.metadata.outputs.dependency-group == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEPENDENCY: ${{ steps.metadata.outputs.dependency-names }}
+          PREVIOUS_VERSION: ${{ steps.metadata.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.metadata.outputs.new-version }}
+        shell: bash
+        run: |
+          package_name='^(@[a-z0-9._-]+/)?[a-z0-9._-]+$'
+          stable_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+          if [[ ! "$DEPENDENCY" =~ $package_name || ! "$PREVIOUS_VERSION" =~ $stable_version || ! "$NEW_VERSION" =~ $stable_version ]]; then
+            echo 'Only single-package updates between stable versions are eligible.'
+            exit 0
+          fi
+
+          case "$DEPENDENCY" in
+            @babel/*|@esbuild/*|@eslint/*|@eslint-community/*|@playwright/*|@rolldown/*|@rollup/*|\
+            @types/*|@typescript-eslint/*|@vitejs/*|@vitest/*|@vue/*|esbuild|eslint|eslint-*|jsdom|\
+            lightningcss*|playwright*|rolldown|rollup|typescript|vite|vitest|vue-tsc)
+              echo 'Build and test tooling requires manual review.'
+              exit 0
+              ;;
+          esac
+
+          repo="repos/$GITHUB_REPOSITORY"
+          pr="$repo/pulls/$PR_NUMBER"
+          pull=$(gh api "$pr")
+          if ! jq -e --arg head "$HEAD_SHA" '.head.sha == $head and .commits == 1 and .state == "open" and .draft == false' <<< "$pull" > /dev/null; then
+            echo 'Only the current, single-commit Dependabot PR revision is eligible.'
+            exit 0
+          fi
+
+          files=$(gh api --paginate --slurp "$pr/files?per_page=100")
+          if ! jq -e '[.[][] | {filename, status}] == [{filename: "package-lock.json", status: "modified"}]' <<< "$files" > /dev/null; then
+            echo 'Only a change to the root npm lockfile is eligible.'
+            exit 0
+          fi
+
+          rules=$(gh api "$repo/rules/branches/main")
+          if ! jq -e 'any(.[]; .type == "required_status_checks" and
+            .parameters.strict_required_status_checks_policy and
+            any(.parameters.required_status_checks[]; .context == "build-and-test" and .integration_id == 15368))' <<< "$rules" > /dev/null; then
+            echo 'Auto-merge is disabled until main requires the up-to-date GitHub Actions build-and-test check.'
+            exit 0
+          fi
+
+          checks="$repo/actions/workflows/pr-build-test.yml/runs"
+          conclusion=''
+          for attempt in {1..48}; do
+            conclusion=$(gh api --method GET "$checks" -f event=pull_request -f head_sha="$HEAD_SHA" -F per_page=1 \
+              | jq -r --arg head "$HEAD_SHA" '.workflow_runs[0] | select(.head_sha == $head) | .conclusion // ""')
+            if [[ -n "$conclusion" ]]; then
+              break
+            fi
+            sleep 15
+          done
+          if [[ "$conclusion" != 'success' ]]; then
+            echo "Required CI did not pass for $HEAD_SHA (conclusion: ${conclusion:-pending})."
+            exit 0
+          fi
+
+          gh api --method PUT "$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" | jq -e '.merged == true'
+
+          # A merge made with GITHUB_TOKEN does not fire the push deployment workflow.
+          gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
