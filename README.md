@@ -30,7 +30,7 @@ npm run lint
 
 ## Deployment
 
-The app automatically deploys to GitHub Pages on every push to `main`. The Dependabot workflow explicitly dispatches the same deployment after a bot merge.
+The app automatically deploys to GitHub Pages on every push to `main`. After a bot merge, the Dependabot workflow explicitly dispatches the Pages deployment and the CodeQL scan.
 
 1. GitHub Actions runs tests and build (`buildAndDeploy.yml`)
 2. Build output is deployed to `gh-pages` branch
