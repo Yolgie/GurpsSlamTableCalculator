@@ -15,6 +15,13 @@ updates:
         patterns:
           - "@typescript-eslint/*"
       vitest:
+        # The runner, UI, and coverage packages use matching peer versions.
+        applies-to: version-updates
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      vitest-security:
+        applies-to: security-updates
         patterns:
           - "vitest"
           - "@vitest/*"
