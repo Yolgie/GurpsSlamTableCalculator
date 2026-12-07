@@ -1,195 +1,122 @@
-import {describe, expect, it} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {afterEach, describe, expect, it} from 'vitest'
+import {enableAutoUnmount, mount, type VueWrapper} from '@vue/test-utils'
 import SlamTableCalculator from './SlamTableCalculator.vue'
 
+enableAutoUnmount(afterEach)
+
+const DEFAULT_ROWS = [
+  ['1-2', '1d-3'],
+  ['3-4', '1d-2'],
+  ['5-9', '1d-1'],
+  ['10-14', '1d'],
+  ['15-24', '2d'],
+  ['25-34', '3d'],
+  ['35-44', '4d']
+]
+
+const MIN_HP_ROWS = [
+  ['1-24', '1d-3'],
+  ['25-49', '1d-2'],
+  ['50-99', '1d-1'],
+  ['100-149', '1d']
+]
+
+function tableRows(wrapper: VueWrapper): string[][] {
+  return wrapper.findAll('tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
+}
+
 describe('SlamTableCalculator', () => {
-  describe('component rendering', () => {
-    it('renders the component', () => {
-      const wrapper = mount(SlamTableCalculator)
-      expect(wrapper.exists()).toBe(true)
-    })
+  it('renders the complete default table at 10 HP', async () => {
+    const wrapper = mount(SlamTableCalculator)
+    await wrapper.vm.$nextTick()
 
-    it('renders HP input field', () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find<HTMLInputElement>('input[type="number"]')
-      expect(input.exists()).toBe(true)
-    })
-
-    it('has default HP value of 10', () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find<HTMLInputElement>('input[type="number"]')
-      expect(input.element.value).toBe('10')
-    })
-
-    it('renders slam table after mount', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-      const table = wrapper.find<HTMLInputElement>('#slam-table table')
-      expect(table.exists()).toBe(true)
-    })
-
-    it('renders table headers', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-      const headers = wrapper.findAll<HTMLInputElement>('th')
-      expect(headers.length).toBe(2)
-      expect(headers[0].text()).toBe('Speed Range')
-      expect(headers[1].text()).toBe('Damage')
-    })
+    expect(wrapper.get<HTMLInputElement>('input[type="number"]').element.value).toBe('10')
+    expect(tableRows(wrapper)).toEqual(DEFAULT_ROWS)
   })
 
-  describe('HP input validation', () => {
-    it('enforces minimum HP of 1', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find<HTMLInputElement>('input[type="number"]')
+  it('moves a speed into the next B371 damage tier at the exact cutoff', async () => {
+    const wrapper = mount(SlamTableCalculator)
+    const input = wrapper.get('input')
 
-      await input.setValue(0)
-      await input.trigger('change')
+    await input.setValue(24)
+    expect(tableRows(wrapper).slice(0, 4)).toEqual([
+      ['1', '1d-3'],
+      ['2', '1d-2'],
+      ['3-4', '1d-1'],
+      ['5-6', '1d']
+    ])
 
-      expect(input.element.value).toBe('1')
-    })
-
-    it('accepts valid HP values', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find<HTMLInputElement>('input[type="number"]')
-
-      await input.setValue(50)
-      await input.trigger('change')
-
-      expect(input.element.value).toBe('50')
-    })
-
-    it('accepts maximum HP value of 999', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find<HTMLInputElement>('input[type="number"]')
-
-      await input.setValue(999)
-      await input.trigger('change')
-
-      expect(input.element.value).toBe('999')
-    })
+    await input.setValue(25)
+    expect(tableRows(wrapper).slice(0, 4)).toEqual([
+      ['-', '1d-3'],
+      ['1', '1d-2'],
+      ['2-3', '1d-1'],
+      ['4-5', '1d']
+    ])
   })
 
-  describe('slam table calculations', () => {
-    it('generates correct table for HP 10 (default)', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
+  it('shows skipped tiers and every ordered speed and damage pair at 100 HP', async () => {
+    const wrapper = mount(SlamTableCalculator)
+    const input = wrapper.get('input')
 
-      const rows = wrapper.findAll('#slam-table tbody tr')
-      expect(rows.length).toBeGreaterThan(0)
-
-      const firstRow = rows[0]
-      const cells = firstRow.findAll('td')
-      expect(cells[0].text()).toBe('1-2')
-    })
-
-    it('generates correct table for HP 20', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find('input[type="number"]')
-
-      await input.setValue(20)
-      await input.trigger('change')
-      await wrapper.vm.$nextTick()
-
-      const rows = wrapper.findAll('#slam-table tbody tr')
-      expect(rows.length).toBeGreaterThan(0)
-
-      const firstRow = rows[0]
-      const cells = firstRow.findAll('td')
-      expect(cells[0].text()).toBe('1')
-    })
-
-    it('generates more damage tiers for higher HP', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find('input[type="number"]')
-
-      // Low HP
-      await input.setValue(5)
-      await input.trigger('change')
-      await wrapper.vm.$nextTick()
-      const lowHpRows = wrapper.findAll('#slam-table tbody tr')
-      const lowHpCount = lowHpRows.length
-
-      // High HP
-      await input.setValue(100)
-      await input.trigger('change')
-      await wrapper.vm.$nextTick()
-      const highHpRows = wrapper.findAll('#slam-table tbody tr')
-      const highHpCount = highHpRows.length
-
-      expect(highHpCount).toBeGreaterThan(lowHpCount)
-    })
-
-    it('displays speed ranges correctly', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-
-      const rows = wrapper.findAll('#slam-table tbody tr')
-      const firstRowCells = rows[0].findAll('td')
-      const speedRange = firstRowCells[0].text()
-
-      // Speed range should be either a single number or a range (e.g., "1-5")
-      expect(speedRange).toMatch(/^\d+(-\d+)?$/)
-    })
-  })
-
-  describe('GURPS rules compliance (B371)', () => {
-    it('starts with 1d-3 damage for low speeds', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-
-      const rows = wrapper.findAll('#slam-table tbody tr')
-      const firstRow = rows[0].findAll('td')
-      expect(firstRow[1].text()).toBe('1d-3')
-    })
-
-    it('increments damage by 1d for each tier', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      const input = wrapper.find('input[type="number"]')
-
-      // Use high HP to get multiple damage tiers
-      await input.setValue(100)
-      await input.trigger('change')
-      await wrapper.vm.$nextTick()
-
-      const rows = wrapper.findAll('#slam-table tbody tr')
-      const damages = rows.map(row => row.findAll('td')[1].text())
-
-      // Verify damage progression includes expected values
-      expect(damages).toContain('1d-3')
-      expect(damages).toContain('1d-2')
-      expect(damages).toContain('1d-1')
-      expect(damages).toContain('1d')
-      expect(damages).toContain('2d')
-      expect(damages).toContain('3d')
-    })
-  })
-
-  describe('accessibility', () => {
-    it('has aria-label on table', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-
-      const table = wrapper.find('table')
-      expect(table.attributes('aria-label')).toBeDefined()
-      expect(table.attributes('aria-label')).toContain('damage')
-    })
-
-    it('has proper table structure with th scope attributes', async () => {
-      const wrapper = mount(SlamTableCalculator)
-      await wrapper.vm.$nextTick()
-
-      const headers = wrapper.findAll('th')
-      headers.forEach(header => {
-        expect(header.attributes('scope')).toBe('col')
+    await input.setValue(100)
+    expect(tableRows(wrapper)).toEqual([
+      ['-', '1d-3'],
+      ['-', '1d-2'],
+      ['-', '1d-1'],
+      ...Array.from({length: 35}, (_, index) => {
+        const speed = String(index + 1)
+        return [speed, `${speed}d`]
       })
-    })
+    ])
 
-    it('has label for HP input', () => {
-      const wrapper = mount(SlamTableCalculator)
-      const label = wrapper.find('label')
-      expect(label.exists()).toBe(true)
-      expect(label.text()).toContain('HP')
-    })
+    await input.setValue(10)
+    expect(tableRows(wrapper)).toEqual(DEFAULT_ROWS)
+  })
+
+  it.each(['', '0', '-10'])('uses 1 HP for input %j', async (value) => {
+    const wrapper = mount(SlamTableCalculator)
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    await input.setValue(value)
+
+    expect(input.element.value).toBe('1')
+    expect(tableRows(wrapper)).toEqual(MIN_HP_ROWS)
+  })
+
+  it('rounds fractional HP to the nearest integer on change', async () => {
+    const wrapper = mount(SlamTableCalculator)
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    await input.setValue('24.5')
+
+    expect(input.element.value).toBe('25')
+    expect(tableRows(wrapper).slice(0, 2)).toEqual([['-', '1d-3'], ['1', '1d-2']])
+  })
+
+  it.each(['999', '1000'])('uses 999 HP for input %s', async (value) => {
+    const wrapper = mount(SlamTableCalculator)
+    const input = wrapper.get<HTMLInputElement>('input')
+
+    await input.setValue(value)
+
+    expect(input.element.value).toBe('999')
+    const reachableRows = tableRows(wrapper).filter(([range]) => range !== '-')
+    expect(reachableRows).toHaveLength(35)
+    expect(reachableRows[0]).toEqual(['1', '10d'])
+    expect(reachableRows[reachableRows.length - 1]).toEqual(['35', '350d'])
+  })
+
+  it('labels the HP input and identifies the table columns', async () => {
+    const wrapper = mount(SlamTableCalculator)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('label').text()).toBe('HP')
+    expect(wrapper.get('label input').attributes('type')).toBe('number')
+    expect(wrapper.get('table').attributes('aria-label')).toContain('damage')
+    expect(wrapper.findAll('th').map(header => [header.text(), header.attributes('scope')])).toEqual([
+      ['Speed Range', 'col'],
+      ['Damage', 'col']
+    ])
   })
 })

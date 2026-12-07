@@ -7,27 +7,40 @@ A Vue 3 + TypeScript application to calculate slam damage tables for GURPS chara
 
 ## Local Development
 
+Use Node.js 24. If you have nvm installed, run `nvm use`.
+
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Start dev server (http://localhost:5173)
 npm run dev
 
-# Run tests
-npm test
+# Run unit and component tests
+npm test -- --run
 
-# Lint and fix code
+# Run the Chromium smoke test against the production build
+npx playwright install chromium
+npm run build
+npm run test:e2e
+
+# Check lint, or run npm run lint:fix to apply fixes
 npm run lint
 ```
 
 ## Deployment
 
-The app automatically deploys to GitHub Pages on every push to `main`:
+The app automatically deploys to GitHub Pages on every push to `main`. The Dependabot workflow explicitly dispatches the same deployment after a bot merge.
 
 1. GitHub Actions runs tests and build (`buildAndDeploy.yml`)
 2. Build output is deployed to `gh-pages` branch
 3. Accessible at: <https://yolgie.github.io/GurpsSlamTableCalculator/>
+
+## Dependabot updates
+
+The auto-merge workflow checks for a verified, single-package transitive npm patch that changes only the root lockfile. It leaves direct dependencies, tooling upgrades, and GitHub Actions updates for review. Keep Vitest, its UI, and its coverage provider on matching versions.
+
+The `main` ruleset must require the GitHub Actions `build-and-test` check and require branches to be up to date. The merge workflow checks that rule and waits for CI on the exact Dependabot commit before requesting a squash merge.
 
 ## Tech Stack
 
