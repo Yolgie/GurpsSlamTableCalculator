@@ -30,6 +30,7 @@ jobs:
         uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
 
       - name: Merge after verifying the PR, branch rules and CI
+        id: merge
         if: >-
           steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
           steps.metadata.outputs.directory == '/' &&
@@ -100,6 +101,17 @@ jobs:
           fi
 
           gh api --method PUT "$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" | jq -e '.merged == true'
+          echo 'merged=true' >> "$GITHUB_OUTPUT"
 
-          # A merge made with GITHUB_TOKEN does not fire the push deployment workflow.
-          gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+      # A merge made with GITHUB_TOKEN does not trigger push workflows.
+      - name: Dispatch Pages deployment on main
+        if: steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Dispatch CodeQL scan on main
+        if: ${{ !cancelled() && steps.merge.outputs.merged == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref main
