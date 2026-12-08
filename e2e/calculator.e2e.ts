@@ -15,6 +15,14 @@ test('the production calculator updates its damage table when HP changes', async
   await expect(hp).toHaveValue('10')
   await expect(defaultRow).toBeVisible()
 
+  await hp.focus()
+  await hp.hover()
+  await page.mouse.wheel(0, -120)
+
+  await expect(hp).toHaveValue('11')
+  await expect(table.getByRole('row', {name: '10-13 1d', exact: true})).toBeVisible()
+  await expect(hp).toBeFocused()
+
   await hp.fill('20')
   await hp.press('Tab')
 
