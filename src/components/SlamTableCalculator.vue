@@ -10,6 +10,7 @@
           step="1"
           :min="MIN_HP"
           :max="MAX_HP"
+          @input="calculateWhileEditing"
           @change="calculate"
         >
       </label>
@@ -75,6 +76,13 @@ function getDamageLimitsUntilSpeed(hitPoints: number, speed: number): Array<Dama
     damageLimits.push({limit: nextLimit, dice: nextDice})
   }
   return damageLimits
+}
+
+function calculateWhileEditing(event: Event): void {
+  const input = event.currentTarget as HTMLInputElement
+  if (input.value !== '' && input.validity.valid) {
+    calculate()
+  }
 }
 
 function calculate(): void {
