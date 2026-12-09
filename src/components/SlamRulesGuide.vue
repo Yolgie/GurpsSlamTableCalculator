@@ -29,13 +29,14 @@
       Use B371’s cutoff values when HP × speed is exactly 25 (1d-3) or 50 (1d-2).
     </p>
 
-    <nav class="reference-links" aria-label="Slam references">
-      <a v-for="book in referenceBooks" :key="book.id" :href="`#${book.id}`">{{ book.heading }}</a>
+    <p class="reference-wiki">
       <a href="https://gurps.fandom.com/wiki/Slam">Slam on the GURPS Wiki</a>
-    </nav>
+    </p>
 
-    <section v-for="book in referenceBooks" :key="book.id" class="reference-book" :aria-labelledby="book.id">
-      <h3 :id="book.id">{{ book.heading }}</h3>
+    <details v-for="book in referenceBooks" :key="book.id" class="reference-book">
+      <summary :id="book.id">
+        <h3>{{ book.heading }}</h3>
+      </summary>
       <p>
         {{ book.prefix }} references use the printed page numbers in
         <cite><a :href="book.url">{{ book.title }}</a></cite>.
@@ -46,7 +47,7 @@
           <p>{{ reference.context }}</p>
         </li>
       </ul>
-    </section>
+    </details>
   </section>
 </template>
 
@@ -363,14 +364,8 @@ const referenceBooks = [
   margin: 0;
 }
 
-.slam-guide h2 + p,
-.slam-guide h3 + p {
+.slam-guide h2 + p {
   margin-block-start: 0.5rem;
-}
-
-.slam-guide > p,
-.guide-steps {
-  max-inline-size: 70ch;
 }
 
 .guide-steps {
@@ -383,7 +378,6 @@ const referenceBooks = [
 }
 
 .guide-example {
-  box-sizing: border-box;
   padding: 0.75rem 1rem;
   border-inline-start: 3px solid #b6ad91;
   background: #f2f0e6;
@@ -393,15 +387,34 @@ const referenceBooks = [
   margin-block-start: 0.75rem;
 }
 
-.reference-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
+.slam-guide .reference-wiki {
   margin-block-start: 1.25rem;
 }
 
 .reference-book {
-  margin-block-start: 1.75rem;
+  margin-block-start: 0.75rem;
+}
+
+.reference-book summary {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid #d9d7ce;
+  border-radius: 0.375rem;
+  background: #f2f0e6;
+  cursor: pointer;
+}
+
+.reference-book summary:focus-visible {
+  outline: 2px solid #2c3e50;
+  outline-offset: 2px;
+}
+
+.reference-book h3 {
+  display: inline;
+  font-size: 1.125rem;
+}
+
+.reference-book > p {
+  margin-block-start: 0.75rem;
 }
 
 .rule-references {
