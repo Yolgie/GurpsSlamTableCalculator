@@ -3,7 +3,7 @@
 [![NPM Build and Deploy to Github Pages](https://github.com/Yolgie/GurpsSlamTableCalculator/actions/workflows/buildAndDeploy.yml/badge.svg)](https://github.com/Yolgie/GurpsSlamTableCalculator/actions/workflows/buildAndDeploy.yml)
 [![CodeQL](https://github.com/Yolgie/GurpsSlamTableCalculator/actions/workflows/codeql.yml/badge.svg)](https://github.com/Yolgie/GurpsSlamTableCalculator/actions/workflows/codeql.yml)
 
-A Vue 3 + TypeScript application to calculate slam damage tables for GURPS characters based on HP and speed values.
+A Vue 3 + TypeScript application to calculate slam damage tables for GURPS characters based on HP and impact speed. The guide below the table includes a worked example and expandable page references to *GURPS Basic Set, Fourth Edition Revised* and *GURPS Martial Arts*.
 
 ## Local Development
 
@@ -13,7 +13,7 @@ Use Node.js 24. If you have nvm installed, run `nvm use`.
 # Install dependencies
 npm ci
 
-# Start dev server (http://localhost:5173)
+# Start dev server (http://localhost:5173/GurpsSlamTableCalculator/)
 npm run dev
 
 # Run unit and component tests
@@ -26,6 +26,9 @@ npm run test:e2e
 
 # Check lint, or run npm run lint:fix to apply fixes
 npm run lint
+
+# Check TypeScript types
+npm run typecheck
 ```
 
 ## Deployment
@@ -49,5 +52,5 @@ Vue • TypeScript • Vite • Vitest • ESLint
 ## Disclaimer
 
 GURPS is a trademark of Steve Jackson Games, and its rules and art are copyrighted by Steve Jackson Games. All rights are reserved by Steve Jackson Games. This game aid is the
-original creation of Matthias Holzinger and is released for free distribution, and not for resale, under the permissions granted in
+original creation of Matthias 'Yolgie' Holzinger and is released for free distribution, and not for resale, under the permissions granted in
 the [Steve Jackson Games Online Policy](http://www.sjgames.com/general/online_policy.html).
