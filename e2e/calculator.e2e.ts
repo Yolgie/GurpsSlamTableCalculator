@@ -31,3 +31,35 @@ test('the production calculator updates its damage table when HP changes', async
   await expect(table.getByRole('row', {name: '2 1d-2', exact: true})).toBeVisible()
   expect(pageErrors).toEqual([])
 })
+
+test('supports live HP editing and keyboard access at a mobile width', async ({page}) => {
+  await page.setViewportSize({width: 375, height: 812})
+  await page.goto('./')
+
+  const hp = page.getByRole('spinbutton', {name: 'HP'})
+  const table = page.getByRole('table', {name: /damage/})
+  const updatedRow = table.getByRole('row', {name: '2 1d-2', exact: true})
+
+  await hp.fill('20')
+  await expect(updatedRow).toBeVisible()
+  await expect(hp).toBeFocused()
+
+  await hp.fill('')
+  await expect(hp).toHaveValue('')
+  await expect(updatedRow).toBeVisible()
+
+  await hp.press('Tab')
+  await expect(hp).toHaveValue('1')
+  await expect(table.getByRole('row', {name: '1-24 1d-3', exact: true})).toBeVisible()
+
+  const guide = page.getByRole('region', {name: 'How to use the slam table'})
+  const basicSetSummary = guide.locator('summary').filter({hasText: 'Basic Set references'})
+  const slamReference = guide.getByRole('heading', {name: 'B371–372 Slam and variants', exact: true})
+
+  await expect(slamReference).toBeHidden()
+  await basicSetSummary.press('Enter')
+  await expect(slamReference).toBeVisible()
+
+  const fitsViewport = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  expect(fitsViewport).toBe(true)
+})
