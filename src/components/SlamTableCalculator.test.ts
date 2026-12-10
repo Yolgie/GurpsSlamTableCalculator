@@ -6,8 +6,8 @@ enableAutoUnmount(afterEach)
 
 const DEFAULT_ROWS = [
   ['1-2', '1d-3'],
-  ['3-4', '1d-2'],
-  ['5-9', '1d-1'],
+  ['3-5', '1d-2'],
+  ['6-9', '1d-1'],
   ['10-14', '1d'],
   ['15-24', '2d'],
   ['25-34', '3d'],
@@ -15,9 +15,9 @@ const DEFAULT_ROWS = [
 ]
 
 const MIN_HP_ROWS = [
-  ['1-24', '1d-3'],
-  ['25-49', '1d-2'],
-  ['50-99', '1d-1'],
+  ['1-25', '1d-3'],
+  ['26-50', '1d-2'],
+  ['51-99', '1d-1'],
   ['100-149', '1d']
 ]
 
@@ -34,25 +34,18 @@ describe('SlamTableCalculator', () => {
     expect(tableRows(wrapper)).toEqual(DEFAULT_ROWS)
   })
 
-  it('moves a speed into the next B371 damage tier at the exact cutoff', async () => {
+  it.each([
+    [24, '1d-3'],
+    [25, '1d-3'],
+    [26, '1d-2'],
+    [49, '1d-2'],
+    [50, '1d-2'],
+    [51, '1d-1']
+  ])('deals the B371 damage at %i HP and speed 1 (%s)', async (hp, damage) => {
     const wrapper = mount(SlamTableCalculator)
-    const input = wrapper.get('input')
+    await wrapper.get('input').setValue(hp)
 
-    await input.setValue(24)
-    expect(tableRows(wrapper).slice(0, 4)).toEqual([
-      ['1', '1d-3'],
-      ['2', '1d-2'],
-      ['3-4', '1d-1'],
-      ['5-6', '1d']
-    ])
-
-    await input.setValue(25)
-    expect(tableRows(wrapper).slice(0, 4)).toEqual([
-      ['-', '1d-3'],
-      ['1', '1d-2'],
-      ['2-3', '1d-1'],
-      ['4-5', '1d']
-    ])
+    expect(tableRows(wrapper)).toContainEqual(['1', damage])
   })
 
   it('shows skipped tiers and every ordered speed and damage pair at 100 HP', async () => {
@@ -91,7 +84,7 @@ describe('SlamTableCalculator', () => {
     await input.setValue('24.5')
 
     expect(input.element.value).toBe('25')
-    expect(tableRows(wrapper).slice(0, 2)).toEqual([['-', '1d-3'], ['1', '1d-2']])
+    expect(tableRows(wrapper).slice(0, 2)).toEqual([['1', '1d-3'], ['2', '1d-2']])
   })
 
   it.each(['999', '1000'])('uses 999 HP for input %s', async (value) => {

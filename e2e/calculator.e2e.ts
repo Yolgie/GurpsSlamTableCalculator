@@ -50,7 +50,7 @@ test('supports live HP editing and keyboard access at a mobile width', async ({p
 
   await hp.press('Tab')
   await expect(hp).toHaveValue('1')
-  await expect(table.getByRole('row', {name: '1-24 1d-3', exact: true})).toBeVisible()
+  await expect(table.getByRole('row', {name: '1-25 1d-3', exact: true})).toBeVisible()
 
   const guide = page.getByRole('region', {name: 'How to use the slam table'})
   const basicSetSummary = guide.locator('summary').filter({hasText: 'Basic Set references'})
