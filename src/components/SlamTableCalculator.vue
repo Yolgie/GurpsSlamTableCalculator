@@ -56,8 +56,9 @@ const MIN_HP = 1
 const MAX_HP = 999
 const UNTIL_SPEED = 35
 const INITIAL_DAMAGE_LIMITS: Array<DamageLimit> = [ // see B371
-  {dice: new Dice(1, -3), limit: 25},
-  {dice: new Dice(1, -2), limit: 50},
+  // HP × speed is an integer. Add one to the inclusive B371 cutoffs for the exclusive limits.
+  {dice: new Dice(1, -3), limit: 25 + 1},
+  {dice: new Dice(1, -2), limit: 50 + 1},
   {dice: new Dice(1, -1), limit: 100},
   {dice: new Dice(1), limit: 150}
 ]
