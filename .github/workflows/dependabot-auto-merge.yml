@@ -16,14 +16,14 @@ jobs:
        startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/')) &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     concurrency:
       group: dependabot-merge-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     permissions:
       actions: write
       contents: write
-      pull-requests: read
+      pull-requests: write
     steps:
       # This job uses GitHub API data and never checks out or runs PR code.
       - name: Verify Dependabot metadata
@@ -31,8 +31,7 @@ jobs:
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
       # For grouped updates, fetch-metadata reports the highest SemVer change.
-      - name: Merge minor and patch updates after CI
-        id: merge
+      - name: Enable native auto-merge for minor and patch updates
         if: >-
           steps.metadata.outputs.maintainer-changes == 'false' &&
           (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
@@ -45,48 +44,28 @@ jobs:
         run: |
           repo="repos/$GITHUB_REPOSITORY"
           pr="$repo/pulls/$PR_NUMBER"
-          pull=$(gh api "$pr")
-          if ! jq -e --arg head "$HEAD_SHA" '.base.ref == "main" and .head.sha == $head and .commits == 1 and .state == "open" and .draft == false' <<< "$pull" > /dev/null; then
+          if ! gh api "$pr" | jq -e --arg head "$HEAD_SHA" '
+            .base.ref == "main" and .head.sha == $head and .commits == 1 and
+            .state == "open" and .draft == false' > /dev/null; then
             echo 'Only the current, single-commit Dependabot PR revision is eligible.'
             exit 0
           fi
 
-          rules=$(gh api "$repo/rules/branches/main")
-          if ! jq -e 'any(.[]; .type == "required_status_checks" and
-            .parameters.strict_required_status_checks_policy and
-            any(.parameters.required_status_checks[]; .context == "build-and-test" and .integration_id == 15368))' <<< "$rules" > /dev/null; then
-            echo 'Auto-merge is disabled until main requires the up-to-date GitHub Actions build-and-test check.'
+          # GitHub waits only for required checks. Keep auto-merge off if either is missing.
+          if ! gh api "$repo/rules/branches/main" | jq -e '
+            [.[] | select(.type == "required_status_checks" and .parameters.strict_required_status_checks_policy)
+             | .parameters.required_status_checks[]] |
+            any(.context == "build-and-test" and .integration_id == 15368) and
+            any(.context == "CodeQL" and .integration_id == 57789)' > /dev/null; then
+            echo '::warning::Require build-and-test and CodeQL on up-to-date branches before enabling auto-merge.'
             exit 0
           fi
 
-          # Both workflows run in parallel. The job timeout bounds the wait.
-          for workflow in pr-build-test.yml codeql.yml; do
-            while true; do
-              result=$(gh api --method GET "$repo/actions/workflows/$workflow/runs" \
-                -f event=pull_request -f head_sha="$HEAD_SHA" \
-                | jq -r --argjson pr "$PR_NUMBER" --arg head "$HEAD_SHA" '
-                  first(.workflow_runs[] | select(.head_sha == $head and any(.pull_requests[]; .number == $pr)))
-                  | .conclusion // "pending"')
-              case "$result" in
-                success) break ;;
-                pending|"") sleep 15 ;;
-                *) echo "$workflow ended with $result. Leaving the PR open."; exit 0 ;;
-              esac
-            done
-          done
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
 
-          gh api --method PUT "$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" | jq -e '.merged == true'
-          echo 'merged=true' >> "$GITHUB_OUTPUT"
-
-      # A merge made with GITHUB_TOKEN does not trigger push workflows.
-      - name: Dispatch Pages deployment on main
-        if: steps.merge.outputs.merged == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
-
-      - name: Dispatch CodeQL scan on main
-        if: ${{ !cancelled() && steps.merge.outputs.merged == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref main
+          # If all checks already passed, gh can merge immediately with GITHUB_TOKEN.
+          # Such a push does not start workflows, so dispatch only for that case.
+          if gh api "$pr" | jq -e '.merged and .merged_by.login == "github-actions[bot]"' > /dev/null; then
+            gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+            gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
