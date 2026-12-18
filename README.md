@@ -41,7 +41,7 @@ The app automatically deploys to GitHub Pages on every push to `main`. After a b
 
 ## Dependabot updates
 
-Dependabot can automatically squash-merge stable minor and patch updates for direct and transitive npm dependencies, including build tools and grouped updates, and for SHA-pinned GitHub Actions. Every dependency in a group must qualify. Major upgrades, prereleases, maintainer changes, and unexpected file changes need manual review.
+The workflow automatically squash-merges npm and GitHub Actions updates that Dependabot classifies as minor or patch. For grouped updates, the highest reported change determines eligibility. Major updates and reported maintainer changes need manual review.
 
 The workflow verifies a single signed Dependabot commit and waits for both PR Build and Test (including the Chromium smoke tests) and CodeQL to pass on that commit. The `main` ruleset must require the GitHub Actions `build-and-test` check with up-to-date branches. No separate approval is required under the current rules.
 

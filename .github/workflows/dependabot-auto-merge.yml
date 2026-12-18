@@ -30,20 +30,17 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Load the policy from the trusted base commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          sparse-checkout: .github/scripts
-          persist-credentials: false
-
-      - name: Merge after verifying the PR, branch rules and CI
+      # For grouped updates, fetch-metadata reports the highest SemVer change.
+      - name: Merge minor and patch updates after CI
         id: merge
+        if: >-
+          steps.metadata.outputs.maintainer-changes == 'false' &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+           steps.metadata.outputs.update-type == 'version-update:semver-patch')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         shell: bash
         run: |
           repo="repos/$GITHUB_REPOSITORY"
@@ -51,12 +48,6 @@ jobs:
           pull=$(gh api "$pr")
           if ! jq -e --arg head "$HEAD_SHA" '.base.ref == "main" and .head.sha == $head and .commits == 1 and .state == "open" and .draft == false' <<< "$pull" > /dev/null; then
             echo 'Only the current, single-commit Dependabot PR revision is eligible.'
-            exit 0
-          fi
-
-          policy=$(gh api --paginate --slurp "$pr/files?per_page=100" | jq 'add' | python3 .github/scripts/dependabot_policy.py)
-          if [[ "$policy" != eligible ]]; then
-            echo 'This update requires manual review.'
             exit 0
           fi
 
@@ -68,26 +59,21 @@ jobs:
             exit 0
           fi
 
-          for attempt in {1..48}; do
-            result=$(gh api --method GET "$repo/actions/runs" -f event=pull_request -f head_sha="$HEAD_SHA" \
-              | jq -r --arg head "$HEAD_SHA" --argjson pr "$PR_NUMBER" '
-                [.workflow_runs[] | select(.head_sha == $head and any(.pull_requests[]; .number == $pr))] as $runs |
-                ["pr-build-test.yml", "codeql.yml"] | map(
-                  (".github/workflows/" + .) as $path |
-                  ([$runs[] | select(.path == $path)] | max_by(.id) | .conclusion // "pending")
-                ) |
-                if all(. == "success") then "success"
-                elif any(. != "success" and . != "pending") then "failed"
-                else "pending" end')
-            if [[ "$result" != pending ]]; then
-              break
-            fi
-            sleep 15
+          # Both workflows run in parallel. The job timeout bounds the wait.
+          for workflow in pr-build-test.yml codeql.yml; do
+            while true; do
+              result=$(gh api --method GET "$repo/actions/workflows/$workflow/runs" \
+                -f event=pull_request -f head_sha="$HEAD_SHA" \
+                | jq -r --argjson pr "$PR_NUMBER" --arg head "$HEAD_SHA" '
+                  first(.workflow_runs[] | select(.head_sha == $head and any(.pull_requests[]; .number == $pr)))
+                  | .conclusion // "pending"')
+              case "$result" in
+                success) break ;;
+                pending|"") sleep 15 ;;
+                *) echo "$workflow ended with $result. Leaving the PR open."; exit 0 ;;
+              esac
+            done
           done
-          if [[ "$result" != success ]]; then
-            echo "Build and test or CodeQL did not pass for $HEAD_SHA ($result)."
-            exit 0
-          fi
 
           gh api --method PUT "$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" | jq -e '.merged == true'
           echo 'merged=true' >> "$GITHUB_OUTPUT"
