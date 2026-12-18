@@ -41,9 +41,9 @@ The app automatically deploys to GitHub Pages on every push to `main`. After a b
 
 ## Dependabot updates
 
-The auto-merge workflow checks for a verified, single-package transitive npm patch that changes only the root lockfile. It leaves direct dependencies, tooling upgrades, and GitHub Actions updates for review. Keep Vitest, its UI, and its coverage provider on matching versions.
+Dependabot can automatically squash-merge stable minor and patch updates for direct and transitive npm dependencies, including build tools and grouped updates, and for SHA-pinned GitHub Actions. Every dependency in a group must qualify. Major upgrades, prereleases, maintainer changes, and unexpected file changes need manual review.
 
-The `main` ruleset must require the GitHub Actions `build-and-test` check and require branches to be up to date. The merge workflow checks that rule and waits for CI on the exact Dependabot commit before requesting a squash merge.
+The workflow verifies a single signed Dependabot commit and waits for both PR Build and Test (including the Chromium smoke tests) and CodeQL to pass on that commit. The `main` ruleset must require the GitHub Actions `build-and-test` check with up-to-date branches. No separate approval is required under the current rules.
 
 ## Tech Stack
 
