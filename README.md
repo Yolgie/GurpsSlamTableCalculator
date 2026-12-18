@@ -41,9 +41,9 @@ The app automatically deploys to GitHub Pages on every push to `main`. If the Gi
 
 ## Dependabot updates
 
-The workflow requests GitHub auto-merge (squash) for verified, single-commit Dependabot PRs classified as minor or patch updates to npm packages or GitHub Actions. For grouped updates, the highest reported change determines eligibility. Major updates and reported maintainer changes need manual review.
+The workflow requests GitHub auto-merge (squash) for verified, single-commit Dependabot PRs classified as minor or patch updates to npm packages or GitHub Actions. For grouped updates, the highest reported change determines eligibility. Major updates and reported maintainer changes need manual review. If an update stops qualifying, the workflow cancels auto-merge requests made by GitHub Actions and leaves requests made by people alone.
 
-Enable **Allow auto-merge** in repository settings. In the `main` ruleset, require branches to be up to date and require both `build-and-test` (GitHub Actions, including the Chromium smoke tests) and `CodeQL` (GitHub Advanced Security). GitHub waits for these checks before merging.
+Enable **Allow auto-merge** in repository settings. In the `main` ruleset, require branches to be up to date and require both `build-and-test` (GitHub Actions, including the Chromium smoke tests) and `CodeQL` (GitHub Advanced Security). GitHub enforces the ruleset for both automatic and manual merges.
 
 ## Tech Stack
 

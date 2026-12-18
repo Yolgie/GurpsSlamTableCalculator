@@ -31,41 +31,43 @@ jobs:
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
       # For grouped updates, fetch-metadata reports the highest SemVer change.
-      - name: Enable native auto-merge for minor and patch updates
-        if: >-
-          steps.metadata.outputs.maintainer-changes == 'false' &&
-          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-           steps.metadata.outputs.update-type == 'version-update:semver-patch')
+      - name: Update Dependabot auto-merge
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ELIGIBLE: >-
+            ${{ steps.metadata.outcome == 'success' &&
+                steps.metadata.outputs.maintainer-changes == 'false' &&
+                (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+                 steps.metadata.outputs.update-type == 'version-update:semver-patch') }}
         shell: bash
         run: |
-          repo="repos/$GITHUB_REPOSITORY"
-          pr="$repo/pulls/$PR_NUMBER"
-          if ! gh api "$pr" | jq -e --arg head "$HEAD_SHA" '
-            .base.ref == "main" and .head.sha == $head and .commits == 1 and
-            .state == "open" and .draft == false' > /dev/null; then
-            echo 'Only the current, single-commit Dependabot PR revision is eligible.'
+          pr="repos/$GH_REPO/pulls/$PR_NUMBER"
+          current=$(gh api "$pr")
+          if ! jq -e --arg head "$HEAD_SHA" '
+            .head.sha == $head and .base.ref == "main" and .state == "open" and .draft == false
+          ' <<< "$current" > /dev/null; then
             exit 0
           fi
 
-          # GitHub waits only for required checks. Keep auto-merge off if either is missing.
-          if ! gh api "$repo/rules/branches/main" | jq -e '
-            [.[] | select(.type == "required_status_checks" and .parameters.strict_required_status_checks_policy)
-             | .parameters.required_status_checks[]] |
-            any(.context == "build-and-test" and .integration_id == 15368) and
-            any(.context == "CodeQL" and .integration_id == 57789)' > /dev/null; then
-            echo '::warning::Require build-and-test and CodeQL on up-to-date branches before enabling auto-merge.'
+          # Only undo requests made by GitHub Actions. Preserve manual choices.
+          owner=$(jq -r '.auto_merge.enabled_by.login // ""' <<< "$current")
+          if [[ "$ELIGIBLE" == true && $(jq '.commits' <<< "$current") == 1 ]]; then
+            if [[ -n "$owner" ]]; then exit 0; fi
+            gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
+          else
+            if [[ "$owner" == 'github-actions[bot]' ]]; then
+              gh pr merge "$PR_NUMBER" --disable-auto
+            fi
             exit 0
           fi
-
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
 
           # If all checks already passed, gh can merge immediately with GITHUB_TOKEN.
           # Such a push does not start workflows, so dispatch only for that case.
           if gh api "$pr" | jq -e '.merged and .merged_by.login == "github-actions[bot]"' > /dev/null; then
-            gh workflow run buildAndDeploy.yml --repo "$GITHUB_REPOSITORY" --ref main
-            gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref main
+            gh workflow run buildAndDeploy.yml --ref main
+            gh workflow run codeql.yml --ref main
           fi
