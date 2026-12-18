@@ -33,7 +33,7 @@ npm run typecheck
 
 ## Deployment
 
-The app automatically deploys to GitHub Pages on every push to `main`. After a bot merge, the Dependabot workflow explicitly dispatches the Pages deployment and the CodeQL scan.
+The app automatically deploys to GitHub Pages on every push to `main`. If the GitHub CLI merges immediately with the workflow token, the Dependabot workflow dispatches deployment and CodeQL explicitly.
 
 1. GitHub Actions runs tests and build (`buildAndDeploy.yml`)
 2. Build output is deployed to `gh-pages` branch
@@ -41,9 +41,9 @@ The app automatically deploys to GitHub Pages on every push to `main`. After a b
 
 ## Dependabot updates
 
-The workflow automatically squash-merges npm and GitHub Actions updates that Dependabot classifies as minor or patch. For grouped updates, the highest reported change determines eligibility. Major updates and reported maintainer changes need manual review.
+The workflow requests GitHub auto-merge (squash) for verified, single-commit Dependabot PRs classified as minor or patch updates to npm packages or GitHub Actions. For grouped updates, the highest reported change determines eligibility. Major updates and reported maintainer changes need manual review.
 
-The workflow verifies a single signed Dependabot commit and waits for both PR Build and Test (including the Chromium smoke tests) and CodeQL to pass on that commit. The `main` ruleset must require the GitHub Actions `build-and-test` check with up-to-date branches. No separate approval is required under the current rules.
+Enable **Allow auto-merge** in repository settings. In the `main` ruleset, require branches to be up to date and require both `build-and-test` (GitHub Actions, including the Chromium smoke tests) and `CodeQL` (GitHub Advanced Security). GitHub waits for these checks before merging.
 
 ## Tech Stack
 
